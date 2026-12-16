@@ -734,6 +734,7 @@ canvas { display: block; touch-action: none; outline: none; }
   }
   function pop(x, y, text, color) { pops.push({ x, y, text, color, life: 0 }); }
 
+  const VERSION = "52";
   const HPX = 1.4; // ตัวคูณเลือดศัตรูทุกด่าน
   function onEnemyHit(dmg, isPower, hx, hy) {
     if (e.evade > 0) { pop(e.x, e.y - 200 * szOf(e), "หลบ!", "#9fd8ff"); return; }
@@ -1934,7 +1935,7 @@ canvas { display: block; touch-action: none; outline: none; }
       if (!reduceMotion) drawCoverAmbient();
     }
     if (mode === "editbtn") { drawEditor(); return; }
-    if (mode === "title" || mode === "character" || mode === "settings" || mode === "howto") { drawMenuScreen(); drawToast(); return; }
+    if (mode === "title" || mode === "character" || mode === "settings" || mode === "howto") { drawMenuScreen(); if (mode === "title") text("v" + VERSION, W - 18, H - 16, 15, "rgba(246,231,193,0.75)", "right", 500, 3); drawToast(); return; }
     { const sb = STAGE_BG[stage];
       if (sb && sb.ok) { if (!reduceMotion) drawWarps(); drawShade(); } }
     if (shake > 0 && !reduceMotion) ctx.translate((Math.random() - 0.5) * 12 * shake / 0.25, (Math.random() - 0.5) * 8 * shake / 0.25);
@@ -2122,8 +2123,9 @@ canvas { display: block; touch-action: none; outline: none; }
     const k = 1.85, tx = dir > 0 ? W * 0.27 : W * 0.73, ty = 520, slide = (1 - ease) * -260 * dir;
     ctx.globalAlpha = outK;
     ctx.save(); ctx.translate(tx + slide - p.x * k, ty - p.y * k); ctx.scale(k, k);
-    const fl = p.t.hurt, pa0 = p.powerAnim; if (SPRS[lk(p)]) p.powerAnim = ease < 0.6 ? 0.3 : 0.17;
-    drawFighter(p, true); p.powerAnim = pa0; ctx.restore();
+    const fl = p.t.hurt, pa0 = p.powerAnim, mt0 = p.mountT; if (SPRS[lk(p)]) p.powerAnim = ease < 0.6 ? 0.3 : 0.17;
+    if (p.kind === "kraithong") p.mountT = 1;
+    drawFighter(p, true); p.powerAnim = pa0; p.mountT = mt0; ctx.restore();
     // ชื่อท่า
     const nx = dir > 0 ? W * 0.62 : W * 0.38, slideT = (1 - ease) * dir * 420;
     text("ท่าไม้ตาย", nx + slideT, 255, 30, th.c2, "center", 600, 6);
