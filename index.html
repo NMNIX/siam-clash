@@ -53,6 +53,7 @@ canvas { display: block; touch-action: none; outline: none; }
   </div>
 </div>
 
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 (() => {
   "use strict";
@@ -444,8 +445,8 @@ canvas { display: block; touch-action: none; outline: none; }
     } catch (err) { fail(); }
   }
   // ---------- เมนูหลัก ----------
-  const MENU = [{ id: "play", label: "เริ่มเล่น" }, { id: "how", label: "วิธีเล่น" }, { id: "char", label: "ตัวละคร" }, { id: "set", label: "ตั้งค่า" }];
-  function menuRects() { return MENU.map((m, i) => ({ id: m.id, label: m.label, x: W / 2 - 165, y: 304 + i * 86, w: 330, h: 62 })); }
+  const MENU = [{ id: "play", label: "เริ่มเล่น" }, { id: "how", label: "วิธีเล่น" }, { id: "char", label: "ตัวละคร" }, { id: "online", label: "เล่นออนไลน์" }, { id: "set", label: "ตั้งค่า" }];
+  function menuRects() { return MENU.map((m, i) => ({ id: m.id, label: m.label, x: W / 2 - 165, y: 292 + i * 74, w: 330, h: 60 })); }
   function backRect() { return { x: W / 2 - 130, y: 626, w: 260, h: 56 }; }
   function settingsRects() {
     const x0 = W / 2;
@@ -470,6 +471,7 @@ canvas { display: block; touch-action: none; outline: none; }
     if (id === "play") { stage = 0; newRound(); }
     else if (id === "how") mode = "howto";
     else if (id === "char") mode = "character";
+    else if (id === "online") openOnline();
     else if (id === "set") mode = "settings";
   }
   const KEYMAP = {
@@ -520,13 +522,16 @@ canvas { display: block; touch-action: none; outline: none; }
         else if (ok) menuAction(MENU[menuSel].id);
       } else if (mode === "character" && (ev.code === "ArrowLeft" || ev.code === "ArrowRight" || ev.code === "KeyA" || ev.code === "KeyD")) {
         { const order = ["hanuman", "rama", "muay", "ghost", "thotsakan", "aphai", "rider", "kraithong"], dir = (ev.code === "ArrowLeft" || ev.code === "KeyA") ? -1 : 1; selChar = order[(order.indexOf(selChar) + dir + 8) % 8]; }
+      } else if (mode === "online") {
+        if (ev.code === "Escape") onlineBack();
+        else if (net.screen === "join") { if (/^(Digit|Numpad)[0-9]$/.test(ev.code)) joinKey(ev.code.slice(-1)); else if (ev.code === "Backspace") joinKey("B"); }
       } else if (mode === "editbtn") {
         if (ev.code === "Escape" || ev.code === "Backspace") { saveCfg(); mode = "settings"; }
       } else if (mode === "character" || mode === "settings" || mode === "howto") {
         if (ev.code === "Escape" || ev.code === "Backspace" || ok) mode = "title";
       } else if (mode === "result" && endT > 0.8) {
         if (ok) resultNext(); else if (ev.code === "Escape") toMenu();
-      } else if (mode === "fighting" && (ev.code === "Escape" || ev.code === "KeyP")) pauseGame();
+      } else if (mode === "fighting" && !pvp.on && (ev.code === "Escape" || ev.code === "KeyP")) pauseGame();
       else if (mode === "paused") { if (ev.code === "Escape" || ev.code === "KeyP" || ev.code === "Enter" || ev.code === "Space") resumeGame(); else if (ev.code === "KeyM") toMenu(); }
     }
     keys.add(ev.code);
@@ -589,6 +594,8 @@ canvas { display: block; touch-action: none; outline: none; }
       if (Math.hypot(pt.x - FS.x, pt.y - FS.y) <= FS.r + 12) return;
       if (Math.hypot(pt.x - MUTE.x, pt.y - MUTE.y) <= MUTE.r + 10) { setMuted(!muted); return; }
     }
+    if (pvp.on && mode === "fighting") { pvpTap(pt); return; }
+    if (mode === "online") { onlineTap(pt); return; }
     if (mode === "fighting") { if (inRect(pt, { x: PAUSEB.x - 10, y: PAUSEB.y - 8, w: PAUSEB.w + 20, h: PAUSEB.h + 16 })) pauseGame(); return; }
     if (mode === "paused") { if (inRect(pt, PRESUME)) resumeGame(); else if (inRect(pt, PHOME)) toMenu(); return; }
     if (mode === "title") { for (const r of menuRects()) if (inRect(pt, r)) { menuAction(r.id); return; } return; }
@@ -722,8 +729,8 @@ canvas { display: block; touch-action: none; outline: none; }
     if (k === "wave") { pw.vx = 680 * f.facing; pw.y = f.y - 110; }
     if (k === "spirit") { pw.vx = 560 * f.facing; pw.y0 = f.y - 130; }
     if (k === "brahma") { pw.vx = 1500 * f.facing; pw.y = f.y - 135; }
-    if (k === "lunge") { pw.vx = 0; pw.x = f.x; p.isDashing = 1; p.t.dashDur = 0; p.t.dash = 0; f.powerAnim = 0.45; f.lungeT = 0.45; }
-    if (k === "rush") { pw.vx = 0; pw.x = f.x; p.isDashing = 1; p.t.dashDur = 0; p.t.dash = 0; f.powerAnim = 0.45; }
+    if (k === "lunge") { pw.vx = 0; pw.x = f.x; f.isDashing = 1; f.t.dashDur = 0; f.t.dash = 0; f.powerAnim = 0.45; f.lungeT = 0.45; }
+    if (k === "rush") { pw.vx = 0; pw.x = f.x; f.isDashing = 1; f.t.dashDur = 0; f.t.dash = 0; f.powerAnim = 0.45; }
     powers.push(pw);
   }
   function sparks(x, y, color, n) {
@@ -734,7 +741,7 @@ canvas { display: block; touch-action: none; outline: none; }
   }
   function pop(x, y, text, color) { pops.push({ x, y, text, color, life: 0 }); }
 
-  const VERSION = "52";
+  const VERSION = "53";
   const HPX = 1.4; // ตัวคูณเลือดศัตรูทุกด่าน
   function onEnemyHit(dmg, isPower, hx, hy) {
     if (e.evade > 0) { pop(e.x, e.y - 200 * szOf(e), "หลบ!", "#9fd8ff"); return; }
@@ -804,7 +811,9 @@ canvas { display: block; touch-action: none; outline: none; }
   function update(dt) {
     clock += dt;
     placeIcons();
-    if (mode === "fighting" && cut) {
+    if (pvp.on && mode === "fighting") {
+      pvpStep(dt);
+    } else if (mode === "fighting" && cut) {
       cutStep(dt); readInput();
     } else if (mode === "fighting") {
       introT += dt;
@@ -1925,9 +1934,9 @@ canvas { display: block; touch-action: none; outline: none; }
   function render() {
     const k = scale * dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(mode === "title" || mode === "settings" || mode === "howto" || mode === "character" ? bgT : bg, 0, 0);
+    ctx.drawImage(mode === "title" || mode === "settings" || mode === "howto" || mode === "character" || mode === "online" ? bgT : bg, 0, 0);
     ctx.setTransform(k, 0, 0, k, 0, 0);
-    if ((mode === "title" || mode === "character" || mode === "settings" || mode === "howto") && COVER.ok) {
+    if ((mode === "title" || mode === "character" || mode === "settings" || mode === "howto" || mode === "online") && COVER.ok) {
       if (!reduceMotion) drawCoverWarps();
       const vg = ctx.createRadialGradient(W / 2, 400, 80, W / 2, 400, 520);
       vg.addColorStop(0, "rgba(12,2,24,0.5)"); vg.addColorStop(1, "rgba(12,2,24,0)");
@@ -1935,7 +1944,7 @@ canvas { display: block; touch-action: none; outline: none; }
       if (!reduceMotion) drawCoverAmbient();
     }
     if (mode === "editbtn") { drawEditor(); return; }
-    if (mode === "title" || mode === "character" || mode === "settings" || mode === "howto") { drawMenuScreen(); if (mode === "title") text("v" + VERSION, W - 18, H - 16, 15, "rgba(246,231,193,0.75)", "right", 500, 3); drawToast(); return; }
+    if (mode === "title" || mode === "character" || mode === "settings" || mode === "howto" || mode === "online") { drawMenuScreen(); if (mode === "title") text("v" + VERSION, W - 18, H - 16, 15, "rgba(246,231,193,0.75)", "right", 500, 3); drawToast(); return; }
     { const sb = STAGE_BG[stage];
       if (sb && sb.ok) { if (!reduceMotion) drawWarps(); drawShade(); } }
     if (shake > 0 && !reduceMotion) ctx.translate((Math.random() - 0.5) * 12 * shake / 0.25, (Math.random() - 0.5) * 8 * shake / 0.25);
@@ -2056,9 +2065,9 @@ canvas { display: block; touch-action: none; outline: none; }
     ctx.globalAlpha = 1;
 
     ctx.setTransform(k, 0, 0, k, 0, 0);
-    if (mode !== "title") drawHUD();
+    if (mode !== "title") { if (pvp.on) drawHUDpvp(); else drawHUD(); }
     if (mode === "fighting" || mode === "paused") drawButtons();
-    if (mode === "fighting") banner(PAUSEB, "list", "พักเกม", false, 24);
+    if (mode === "fighting" && !pvp.on) banner(PAUSEB, "list", "พักเกม", false, 24);
     if (mode === "paused") {
       ctx.fillStyle = "rgba(10,4,22,0.7)"; ctx.fillRect(0, 0, W, H);
       text("พักเกม", W / 2, 230, 88, goldGrad(190, 270), "center", 400, 10, FT);
@@ -2079,6 +2088,7 @@ canvas { display: block; touch-action: none; outline: none; }
       text("FIGHT!", 0, 0, 96, "#ffd36b", "center", 400, 10, FT);
       ctx.restore(); ctx.globalAlpha = 1;
     }
+    if (pvp.on && mode === "fighting") drawPvpOverlay();
     if (mode === "result") drawResult();
     drawToast();
   }
@@ -2206,6 +2216,7 @@ canvas { display: block; touch-action: none; outline: none; }
     if (mode === "title") drawMenu();
     else if (mode === "character") drawCharacters();
     else if (mode === "howto") drawHowTo();
+    else if (mode === "online") drawOnline();
     else drawSettings();
   }
   const LOGO = { w: 1300, h: 433, img: new Image() };
@@ -2220,7 +2231,7 @@ canvas { display: block; touch-action: none; outline: none; }
       text("SIAM CLASH", W / 2, 150, 120, goldGrad(90, 210), "center", 400, 14, FT);
       text("ตำนานนักรบรามเกียรติ์", W / 2, 246, 38, "#fff1cf", "center", 600, 7);
     }
-    menuRects().forEach((r, i) => banner(r, r.id === "play" ? "blank" : r.id === "how" ? "list" : r.id === "char" ? "person" : "gear", r.label, i === menuSel, 36, r.id === "play" ? "play" : null));
+    menuRects().forEach((r, i) => banner(r, r.id === "play" || r.id === "online" ? "blank" : r.id === "how" ? "list" : r.id === "char" ? "person" : "gear", r.label, i === menuSel, 36, r.id === "play" ? "play" : null));
     drawIcons();
   }
   function charCards() {
@@ -2378,6 +2389,408 @@ canvas { display: block; touch-action: none; outline: none; }
     ctx.globalAlpha = 1;
   }
 
+  // ================= ออนไลน์: ผู้เล่น vs ผู้เล่น (WebRTC / PeerJS) =================
+  const pvp = { on: false, phase: "count", cd: 3, winner: -1, goT: 9, endT: 0 };
+  const net = { role: null, peer: null, conn: null, code: "", screen: "menu", msg: "", evq: [], sendT: 0, inT: 0,
+    edges: { jump: 0, dash: 0, attack: 0, power: 0 }, seen: { jump: 0, dash: 0, attack: 0, power: 0 },
+    rin: { l: 0, r: 0, g: 0, jump: 0, dash: 0, attack: 0, power: 0 }, oppKind: "hanuman", dx: 0, connT: 0 };
+  const PEERJS_OK = () => typeof Peer !== "undefined";
+  function mkFighter(kind, x, facing) {
+    const f = fighter(x, facing, CH[kind].damage, kind);
+    f.speed = CH[kind].speed; f.atkCd = CH[kind].atkCd || C.atkCd; f.ranged = !!CH[kind].ranged; f.reach = CH[kind].reach || 1;
+    if (CH[kind].size) f.size = CH[kind].size;
+    return f;
+  }
+  function pvpSetup(hk, gk, st) {
+    pvp.on = true; pvp.phase = "count"; pvp.cd = 3.2; pvp.winner = -1; pvp.goT = 9; pvp.endT = 0;
+    stage = st;
+    S = { PlayerHP: 100, EnemyHP: 100, PlayerEnergy: 0, EnemyEnergy: 0, Score: 0, ComboCount: 0, GameState: "Fighting", RoundTime: 90,
+      roundElapsed: 0, comboT: 0, timeUp: false, bestCombo: 0 };
+    p = mkFighter(hk, W / 2 - 260, 1); e = mkFighter(gk, W / 2 + 260, -1);
+    cut = null; eshots = []; hits = []; powers = []; arrows = []; parts = []; pops = [];
+    net.evq = []; net.edges = { jump: 0, dash: 0, attack: 0, power: 0 }; net.seen = { jump: 0, dash: 0, attack: 0, power: 0 };
+    net.rin = { l: 0, r: 0, g: 0, jump: 0, dash: 0, attack: 0, power: 0 };
+    mode = "fighting"; introT = 99; endT = 0; keys.clear(); pointers.clear();
+    drawBackground(); sfx.gong(); startMusic();
+  }
+  function netClose() {
+    try { if (net.conn) net.conn.close(); } catch (er) {}
+    try { if (net.peer) net.peer.destroy(); } catch (er) {}
+    net.conn = null; net.peer = null; net.role = null;
+  }
+  function pvpLeave(message) {
+    if (net.conn && net.conn.open) { try { net.conn.send({ t: "bye" }); } catch (er) {} }
+    { const cc = net.conn, pp = net.peer; net.conn = null; net.peer = null; net.role = null;
+      setTimeout(() => { try { cc && cc.close(); } catch (er) {} try { pp && pp.destroy(); } catch (er) {} }, 250); }
+    pvp.on = false; resetState(); stopMusic();
+    mode = "title"; menuSel = 0; net.screen = "menu";
+    if (message) showToast([message]);
+  }
+  function pvEv(ev, local) {
+    if (local !== false) playEv(ev);
+    if (net.role === "host") net.evq.push(ev);
+  }
+  function playEv(ev) {
+    const k = ev.k;
+    if (k === "hit") {
+      sparks(ev.x, ev.y, ev.pw ? "#ffd36b" : "#fff1c4", ev.pw ? 26 : 14);
+      pop(ev.px, ev.py - 220, "-" + ev.d, ev.pw ? "#ffd36b" : "#ffffff"); shake = ev.pw ? 0.25 : 0.12; sfx.hit();
+    } else if (k === "blk") {
+      sparks(ev.x, ev.y, "#9fd8ff", 10); pop(ev.px, ev.py - 220, "กัน -" + ev.d, "#9fd8ff"); sfx.block();
+    } else if (k === "sfx") {
+      if (ev.n === "power") { sfx.power(ev.kind); } else if (sfx[ev.n]) sfx[ev.n]();
+    } else if (k === "mount") {
+      pop(ev.x, ev.y - 230, "ขี่ชาละวัน!", "#9fe3ff"); sparks(ev.x, ev.y - 20, "#9fe3ff", 24);
+    } else if (k === "go") { goT0(); }
+  }
+  function goT0() { pvp.goT = 0; sfx.gong && sfx.gong(); }
+  // ---- อินพุตของผู้เล่นฝั่งแขก (ส่งมาทางเน็ต) ----
+  function remoteInput() {
+    const r = net.rin, s = net.seen, o = {};
+    o.left = { down: !!r.l }; o.right = { down: !!r.r }; o.guard = { down: !!r.g };
+    for (const k of ["jump", "dash", "attack", "power"]) { o[k] = { down: false, edge: r[k] > s[k] }; s[k] = r[k]; }
+    return o;
+  }
+  function pvpControl(f, o, i, inp) {
+    if (f.ko) return;
+    const en = i === 0 ? "PlayerEnergy" : "EnemyEnergy";
+    if (!f.isHurt) {
+      f.isGuarding = (inp.guard.down && f.onFloor && !f.isAttacking && !f.isDashing) ? 1 : 0;
+      if (!f.isDashing) {
+        if (inp.left.down && !f.isGuarding && !f.isAttacking) f.vx = -f.speed;
+        else if (inp.right.down && !f.isGuarding && !f.isAttacking) f.vx = f.speed;
+        else f.vx = 0;
+      }
+      if (inp.jump.edge && f.onFloor && !f.isGuarding) { f.vy = -C.jump; f.onFloor = false; pvEv({ k: "sfx", n: "jump" }); }
+      if (inp.dash.edge && f.t.dash >= C.dashCd && !f.isDashing && !f.isGuarding) {
+        if (inp.left.down) f.facing = -1; else if (inp.right.down) f.facing = 1;
+        f.isDashing = 1; f.t.dash = 0; f.t.dashDur = 0; pvEv({ k: "sfx", n: "dash" });
+      }
+      if (inp.attack.edge && f.canAttack && !f.isGuarding) {
+        f.canAttack = 0; f.isAttacking = 1; f.t.atk = 0;
+        if (f.ranged) { spawnArrow(f); arrows[arrows.length - 1].own = i; } else spawnHit(f, i);
+        pvEv({ k: "sfx", n: "swing" });
+      }
+      if (inp.power.edge && S[en] >= C.powerCost && f.t.power >= C.powerCd && !f.isGuarding && !f.isAttacking) {
+        S[en] -= C.powerCost; f.t.power = 0; pvPower(f, i);
+      }
+    } else f.isGuarding = 0;
+    if (f.isDashing) { f.vx = C.dashSpeed * f.facing; if (f.t.dashDur >= C.dashDur) { f.isDashing = 0; f.vx = 0; } }
+    if (!f.canAttack && f.t.atk >= f.atkCd) { f.canAttack = 1; f.isAttacking = 0; }
+    if (f.isHurt && f.t.hurt >= C.hurt && f.onFloor) { f.isHurt = 0; f.kb = 0; }
+    if (!f.isAttacking && !f.isDashing && !f.isHurt) f.facing = o.x > f.x ? 1 : -1;
+  }
+  function pvPower(f, i) {
+    if (f.kind === "kraithong" && !(f.mountT > 0)) {
+      f.powerAnim = 0.35; startMount(f); pvEv({ k: "mount", x: f.x, y: f.y }, false);
+    } else {
+      f.powerAnim = f.kind === "kraithong" ? 0.45 : 0.35; spawnPower(f); powers[powers.length - 1].own = i;
+    }
+    pvEv({ k: "sfx", n: "power", kind: f.kind });
+  }
+  function pvpHit(i, dmg, isPower, hx, hy) {
+    const a = i === 0 ? p : e, t = i === 0 ? e : p, hk = i === 0 ? "EnemyHP" : "PlayerHP", ek = i === 0 ? "PlayerEnergy" : "EnemyEnergy";
+    if (t.ko) return;
+    const away = t.x >= a.x ? 1 : -1;
+    if (t.isGuarding && !isPower) {
+      const d = dmg * C.guardMul; S[hk] = Math.max(0, S[hk] - d); t.kb = away * 120; t.x += away * 10;
+      pvEv({ k: "blk", x: hx, y: hy, px: t.x, py: t.y, d: Math.round(d) });
+    } else {
+      S[hk] = Math.max(0, S[hk] - dmg);
+      if (!isPower) S[ek] = Math.min(C.maxEnergy, S[ek] + C.energyGain);
+      t.isHurt = 1; t.t.hurt = 0; t.pending = false; t.isDashing = 0; t.kb = away * (isPower ? 700 : 260); if (isPower) t.vy = -380;
+      pvEv({ k: "hit", x: hx, y: hy, px: t.x, py: t.y, d: Math.round(dmg), pw: isPower ? 1 : 0 });
+    }
+  }
+  function pvpCombat(dt) {
+    const F = [p, e];
+    for (const h of hits) {
+      h.life += dt; const t = F[1 - h.owner];
+      if (!h.hasHit && overlap(h, bodyRect(t))) { h.hasHit = 1; h.dead = true; pvpHit(h.owner, h.damage, false, h.x + h.w / 2, h.y + h.h / 2); }
+      if (h.life >= C.hitLife) h.dead = true;
+    }
+    hits = hits.filter(h => !h.dead);
+    for (const pw of powers) {
+      const i = pw.own || 0, a = F[i], t = F[1 - i]; pw.life += dt;
+      if (pw.type === "lunge") {
+        pw.x = a.x;
+        if (!pw.hasHit && pw.life >= 0.08 && pw.life <= 0.34 && Math.abs(t.x - a.x) < 240 && Math.abs(t.y - a.y) < 170) {
+          pw.hasHit = 1; pvpHit(i, 22, true, t.x - pw.dir * 30, t.y - 130); pw.fx = [{ x: t.x - pw.dir * 30, y: t.y - 120, t: pw.life }];
+        }
+        if (pw.life > 0.5) pw.dead = true; continue;
+      }
+      if (pw.type === "rush") {
+        pw.x = a.x; const sched = [0.04, 0.16, 0.28];
+        while (pw.step < 3 && pw.life >= sched[pw.step]) {
+          const last = pw.step === 2;
+          if (Math.abs(t.x - a.x) < 200 && Math.abs(t.y - a.y) < 160) {
+            pvpHit(i, last ? 9 : 8, last, t.x - pw.dir * 30, t.y - 130);
+            pw.fx = pw.fx || []; pw.fx.push({ x: t.x - pw.dir * 30, y: t.y - 120 + (pw.step - 1) * 30, t: pw.life });
+          }
+          pw.step++;
+        }
+        if (pw.life > 0.5) pw.dead = true; continue;
+      }
+      pw.x += pw.vx * dt;
+      if (pw.type === "spirit") pw.y = pw.y0 + Math.sin(pw.life * 9) * 55;
+      const box = pw.type === "spirit" ? { x: pw.x - 45, y: pw.y - 45, w: 90, h: 90 } : pw.type === "wave" ? { x: pw.x - 40, y: pw.y - 70, w: 80, h: 140 } : { x: pw.x - 50, y: pw.y - 16, w: 100, h: 32 };
+      if (!pw.hasHit && !t.ko && overlap(box, bodyRect(t))) { pw.hasHit = 1; pw.dead = true; pvpHit(i, C.powerDmg, true, pw.x, pw.y); }
+      if (pw.x < -80 || pw.x > W + 80) pw.dead = true;
+    }
+    powers = powers.filter(pw => !pw.dead);
+    for (const ar of arrows) {
+      const i = ar.own || 0, t = F[1 - i];
+      ar.x += ar.vx * dt; ar.life += dt;
+      if (Math.abs(ar.x - ar.x0) > 560) ar.dead = true;
+      if (!ar.hasHit && !t.ko && overlap({ x: ar.x - 34, y: ar.y - 12, w: 68, h: 24 }, bodyRect(t))) { ar.hasHit = 1; ar.dead = true; pvpHit(i, ar.damage, false, ar.x, ar.y); }
+      if (ar.x < -80 || ar.x > W + 80) ar.dead = true;
+    }
+    arrows = arrows.filter(ar => !ar.dead);
+  }
+  function pvpEnd(w) {
+    pvp.phase = "over"; pvp.winner = w; pvp.endT = 0;
+    hits = []; powers = []; arrows = []; stopMusic();
+    p.isGuarding = e.isGuarding = 0; p.isDashing = e.isDashing = 0; p.isAttacking = e.isAttacking = 0;
+    if (w === 0) { e.ko = true; p.win = true; } else if (w === 1) { p.ko = true; e.win = true; }
+    sfx.win && (w === (net.role === "guest" ? 1 : 0) ? sfx.win() : sfx.lose());
+  }
+  function hostStep(dt) {
+    const i0 = readInput(), i1 = remoteInput();
+    if (pvp.phase === "count") {
+      pvp.cd -= dt; physics(p, dt); physics(e, dt);
+      if (pvp.cd <= 0) { pvp.phase = "fight"; pvEv({ k: "go" }); }
+    } else if (pvp.phase === "fight") {
+      S.roundElapsed += dt; S.RoundTime = Math.max(0, 90 - Math.floor(S.roundElapsed));
+      for (const f of [p, e]) for (const k in f.t) f.t[k] += dt;
+      pvpControl(p, e, 0, i0); pvpControl(e, p, 1, i1);
+      physics(p, dt); physics(e, dt);
+      const dx = e.x - p.x;
+      if (Math.abs(dx) < 62 && Math.abs(e.y - p.y) < 120) {
+        const push = (62 - Math.abs(dx)) / 2 * (Math.sign(dx) || 1);
+        p.x = Math.max(50, Math.min(W - 50, p.x - push)); e.x = Math.max(50, Math.min(W - 50, e.x + push));
+      }
+      pvpCombat(dt);
+      if (S.EnemyHP <= 0 && S.PlayerHP <= 0) pvpEnd(-1);
+      else if (S.EnemyHP <= 0) pvpEnd(0);
+      else if (S.PlayerHP <= 0) pvpEnd(1);
+      else if (S.RoundTime <= 0) { S.timeUp = true; pvpEnd(S.PlayerHP > S.EnemyHP ? 0 : S.PlayerHP < S.EnemyHP ? 1 : -1); }
+    } else {
+      pvp.endT += dt;
+      for (const f of [p, e]) { if (!f.ko) f.vx = 0; physics(f, dt); }
+    }
+    net.sendT += dt;
+    if (net.sendT >= 1 / 30) { net.sendT = 0; netSend(snapshot()); }
+  }
+  function snapshot() {
+    return { t: "snap", W, ph: pvp.phase, cd: pvp.cd, w: pvp.winner,
+      S: { PlayerHP: S.PlayerHP, EnemyHP: S.EnemyHP, PlayerEnergy: S.PlayerEnergy, EnemyEnergy: S.EnemyEnergy, RoundTime: S.RoundTime, timeUp: S.timeUp },
+      f: [JSON.parse(JSON.stringify(p)), JSON.parse(JSON.stringify(e))],
+      pw: JSON.parse(JSON.stringify(powers)), ar: JSON.parse(JSON.stringify(arrows)), ev: net.evq.splice(0) };
+  }
+  function netSend(m) { try { if (net.conn && net.conn.open) net.conn.send(m); } catch (er) {} }
+  function applySnap(m) {
+    const dx = (W - m.W) / 2; net.dx = dx;
+    Object.assign(S, m.S);
+    const wasPhase = pvp.phase; pvp.phase = m.ph; pvp.cd = m.cd; pvp.winner = m.w;
+    [p, e].forEach((fo, i) => {
+      const tg = m.f[i], first = fo.tx === undefined;
+      const { x, y, ...rest } = tg; Object.assign(fo, rest); fo.tx = x + dx; fo.ty = y;
+      if (first) { fo.x = fo.tx; fo.y = fo.ty; }
+    });
+    powers = m.pw; for (const pw of powers) { pw.x += dx; if (pw.fx) for (const q of pw.fx) q.x += dx; }
+    arrows = m.ar; for (const ar of arrows) { ar.x += dx; ar.x0 += dx; }
+    for (const ev of m.ev) { if (ev.x !== undefined) ev.x += dx; if (ev.px !== undefined) ev.px += dx; playEv(ev); }
+    if (m.ph === "over" && wasPhase !== "over") { stopMusic(); pvp.endT = 0; const me = net.role === "guest" ? 1 : 0; (m.w === me ? sfx.win : sfx.lose) && (m.w === me ? sfx.win() : sfx.lose()); }
+  }
+  function guestStep(dt) {
+    const inp = readInput();
+    for (const k of ["jump", "dash", "attack", "power"]) if (inp[k].edge && pvp.phase === "fight") net.edges[k]++;
+    net.inT += dt;
+    if (net.inT >= 1 / 40) { net.inT = 0; netSend({ t: "in", l: inp.left.down ? 1 : 0, r: inp.right.down ? 1 : 0, g: inp.guard.down ? 1 : 0, ...net.edges }); }
+    for (const f of [p, e]) {
+      if (f.tx !== undefined) {
+        const ddx = f.tx - f.x; f.x = Math.abs(ddx) > 200 ? f.tx : f.x + ddx * Math.min(1, dt * 22);
+        const ddy = f.ty - f.y; f.y = Math.abs(ddy) > 200 ? f.ty : f.y + ddy * Math.min(1, dt * 22);
+      }
+      for (const k in f.t) f.t[k] += dt;
+      if (f.powerAnim > 0) f.powerAnim -= dt; if (f.lungeT > 0) f.lungeT -= dt; if (f.mountT > 0) f.mountT -= dt;
+      if (Math.abs(f.vx) > 1 && f.onFloor) f.walkT += dt;
+    }
+    for (const pw of powers) {
+      pw.life += dt;
+      if (pw.type === "lunge" || pw.type === "rush") pw.x = (pw.own ? e : p).x;
+      else { pw.x += pw.vx * dt; if (pw.type === "spirit") pw.y = pw.y0 + Math.sin(pw.life * 9) * 55; }
+    }
+    for (const ar of arrows) ar.x += ar.vx * dt;
+    if (pvp.phase === "over") pvp.endT += dt;
+  }
+  function pvpStep(dt) {
+    if (net.role === "guest") guestStep(dt); else hostStep(dt);
+    if (pvp.goT < 9) pvp.goT += dt;
+  }
+  // ---- เชื่อมต่อ ----
+  function onNetMsg(m) {
+    if (!m || !m.t) return;
+    if (m.t === "hi" && net.role === "host") { net.oppKind = CH[m.kind] ? m.kind : "hanuman"; startMatch(); }
+    else if (m.t === "start" && net.role === "guest") { net.snapT = 0; pvpSetup(m.hk, m.gk, m.st); }
+    else if (m.t === "snap" && net.role === "guest") { if (pvp.on) applySnap(m); }
+    else if (m.t === "in" && net.role === "host") { net.rin = m; }
+    else if (m.t === "rematch" && net.role === "host" && pvp.on && pvp.phase === "over") startMatch();
+    else if (m.t === "bye") pvpLeave("เพื่อนออกจากห้องแล้ว");
+  }
+  function startMatch() {
+    const st = Math.floor(Math.random() * STAGES.length);
+    pvpSetup(selChar, net.oppKind, st);
+    netSend({ t: "start", hk: selChar, gk: net.oppKind, st });
+  }
+  function bindConn(c) {
+    net.conn = c;
+    c.on("data", onNetMsg);
+    c.on("close", () => { if (net.conn === c) { if (pvp.on || net.screen === "connected") pvpLeave("การเชื่อมต่อหลุด"); else if (mode === "online") { net.screen = "menu"; net.msg = "การเชื่อมต่อหลุด"; netClose(); } } });
+    c.on("error", () => {});
+  }
+  function genCode() { return String(1000 + Math.floor(Math.random() * 9000)); }
+  function hostRoom(tries) {
+    if (!PEERJS_OK()) { net.msg = "โหลดระบบออนไลน์ไม่สำเร็จ (ต้องต่ออินเทอร์เน็ต)"; return; }
+    netClose(); net.role = "host"; net.screen = "creating"; net.msg = ""; net.code = genCode();
+    let pr;
+    try { pr = new Peer("siamclash-" + net.code); } catch (er) { net.msg = "เริ่มระบบออนไลน์ไม่ได้"; net.screen = "menu"; return; }
+    net.peer = pr;
+    pr.on("open", () => { net.screen = "hosting"; });
+    pr.on("connection", c => {
+      if (net.conn && net.conn.open) { c.on("open", () => c.close()); return; }
+      bindConn(c); net.screen = "connected";
+    });
+    pr.on("error", er => {
+      if (er && er.type === "unavailable-id" && (tries || 0) < 5) { hostRoom((tries || 0) + 1); return; }
+      net.msg = "เชื่อมต่อเซิร์ฟเวอร์จับคู่ไม่ได้ (" + ((er && er.type) || "error") + ")"; net.screen = "menu"; netClose();
+    });
+  }
+  function joinRoom(code) {
+    if (!PEERJS_OK()) { net.msg = "โหลดระบบออนไลน์ไม่สำเร็จ (ต้องต่ออินเทอร์เน็ต)"; net.screen = "menu"; return; }
+    netClose(); net.role = "guest"; net.screen = "connecting"; net.msg = ""; net.code = code; net.connT = 0;
+    let pr;
+    try { pr = new Peer(); } catch (er) { net.msg = "เริ่มระบบออนไลน์ไม่ได้"; net.screen = "join"; return; }
+    net.peer = pr;
+    pr.on("open", () => {
+      const c = pr.connect("siamclash-" + code, { serialization: "json", reliable: true });
+      bindConn(c);
+      c.on("open", () => { net.screen = "connected"; netSend({ t: "hi", kind: selChar }); });
+    });
+    pr.on("error", er => {
+      net.msg = er && er.type === "peer-unavailable" ? "ไม่พบห้องรหัส " + code : "เชื่อมต่อไม่สำเร็จ (" + ((er && er.type) || "error") + ")";
+      net.screen = "join"; net.code = ""; netClose();
+    });
+  }
+  function openOnline(autoCode) {
+    mode = "online"; net.screen = "menu"; net.msg = ""; net.code = "";
+    if (autoCode) { net.screen = "join"; joinRoom(autoCode); }
+  }
+  function onlineBack() {
+    if (net.screen === "menu") { mode = "title"; return; }
+    netClose(); net.screen = "menu"; net.msg = ""; net.code = "";
+  }
+  function onlineRects() {
+    const keys2 = [];
+    for (let i = 0; i < 12; i++) { const r = Math.floor(i / 3), c = i % 3; const id = i < 9 ? String(i + 1) : i === 9 ? "C" : i === 10 ? "0" : "B"; keys2.push({ id, x: W / 2 - 150 + c * 104, y: 300 + r * 74, w: 94, h: 64 }); }
+    return { host: { x: W / 2 - 165, y: 250, w: 330, h: 62 }, join: { x: W / 2 - 165, y: 336, w: 330, h: 62 }, copy: { x: W / 2 - 165, y: 470, w: 330, h: 62 }, keys: keys2 };
+  }
+  function shareLink() { try { return location.origin + location.pathname + "?room=" + net.code; } catch (er) { return ""; } }
+  function onlineTap(pt) {
+    if (inRect(pt, backRect())) { onlineBack(); return; }
+    const R = onlineRects();
+    if (net.screen === "menu") {
+      if (inRect(pt, R.host)) hostRoom(0);
+      else if (inRect(pt, R.join)) { net.screen = "join"; net.code = ""; net.msg = ""; }
+    } else if (net.screen === "hosting") {
+      if (inRect(pt, R.copy)) { const l = shareLink(); try { navigator.clipboard.writeText(l); net.msg = "คัดลอกลิงก์แล้ว"; } catch (er) { net.msg = l; } }
+    } else if (net.screen === "join") {
+      for (const k of R.keys) if (inRect(pt, k)) { joinKey(k.id); break; }
+    }
+  }
+  function joinKey(id) {
+    if (id === "B") net.code = net.code.slice(0, -1);
+    else if (id === "C") net.code = "";
+    else if (net.code.length < 4) net.code += id;
+    net.msg = "";
+    if (net.code.length === 4) joinRoom(net.code);
+  }
+  function drawOnline() {
+    text("เล่นออนไลน์", W / 2, 118, 64, goldGrad(80, 150), "center", 400, 9, FT);
+    text("ตัวละครของคุณ: " + CH[selChar].name + "  (เปลี่ยนได้ที่เมนู \"ตัวละคร\")", W / 2, 186, 22, "#f6e7c1", "center", 500, 5);
+    const R = onlineRects(), sc = net.screen;
+    if (sc === "menu") {
+      banner(R.host, "blank", "สร้างห้อง", false, 34); banner(R.join, "blank", "เข้าห้อง", false, 34);
+      text("ผู้เล่น 2 คน ต่างเครื่องกันได้ · ใช้รหัสห้อง 4 หลัก", W / 2, 440, 22, "#cbb6f0", "center", 500, 4);
+    } else if (sc === "creating" || sc === "connecting") {
+      text(sc === "creating" ? "กำลังสร้างห้อง..." : "กำลังเชื่อมต่อ...", W / 2, 360, 40, "#ffd36b", "center", 600, 6);
+    } else if (sc === "hosting") {
+      text("รหัสห้อง", W / 2, 262, 30, "#f6e7c1", "center", 600, 5);
+      text(net.code.split("").join(" "), W / 2, 380, 120, goldGrad(300, 400), "center", 400, 10, FT);
+      text("ส่งรหัสหรือลิงก์ให้เพื่อน แล้วรอเพื่อนเข้าห้อง...", W / 2, 438, 24, "#e9dcff", "center", 500, 5);
+      banner(R.copy, "blank", "คัดลอกลิงก์เชิญ", false, 28);
+    } else if (sc === "join") {
+      text("ใส่รหัสห้อง 4 หลัก", W / 2, 242, 30, "#f6e7c1", "center", 600, 5);
+      for (let i = 0; i < 4; i++) { const bx = W / 2 - 170 + i * 88; rr(bx, 256, 78, 36, 8); ctx.fillStyle = "rgba(14,6,28,0.8)"; ctx.fill(); ctx.strokeStyle = "#e3b54a"; ctx.lineWidth = 2; ctx.stroke(); text(net.code[i] || "", bx + 39, 276, 30, "#ffd36b", "center", 700, 3); }
+      for (const k of R.keys) smallBtn(k, k.id === "B" ? "⌫" : k.id === "C" ? "ล้าง" : k.id, false);
+    } else if (sc === "connected") {
+      text("เชื่อมต่อแล้ว! กำลังเริ่มการต่อสู้...", W / 2, 360, 38, "#ffd36b", "center", 600, 6);
+    }
+    if (net.msg) text(net.msg, W / 2, sc === "join" ? 600 : 560, 24, "#ffb3a8", "center", 600, 5);
+    banner(backRect(), "blank", sc === "menu" ? "กลับ" : "ยกเลิก", true, 32, "back");
+  }
+  window.__siam = { net, pvp, setChar: k => { selChar = k; }, get S() { return S; }, get p() { return p; }, get e() { return e; }, get mode() { return mode; } };
+  function pvpButtons() { return { again: RESTART, leave: MENUBTN }; }
+  function pvpTap(pt) {
+    if (pvp.phase !== "over" || pvp.endT < 1.2) return;
+    const B = pvpButtons();
+    if (inRect(pt, B.again)) { if (net.role === "host") startMatch(); else { netSend({ t: "rematch" }); net.msg = "ขอเล่นอีกครั้งแล้ว รอโฮสต์..."; } }
+    else if (inRect(pt, B.leave)) pvpLeave();
+  }
+  function drawHUDpvp() {
+    const me = net.role === "guest" ? 1 : 0, nm = [CH[p.kind].name, CH[e.kind].name];
+    text((me === 0 ? "คุณ · " : "P1 · ") + nm[0], 52, 26, 22, "#f6e7c1", "left", 700, 4);
+    text(nm[1] + (me === 1 ? " · คุณ" : " · P2"), W - 52, 26, 22, "#f6e7c1", "right", 700, 4);
+    bar(52, 44, 440, 26, S.PlayerHP / 100, p.hpShown / 100, ["#ff5a4f", "#a3262e"], 1);
+    bar(W - 52 - 440, 44, 440, 26, S.EnemyHP / 100, e.hpShown / 100, ["#ff5a4f", "#a3262e"], -1);
+    text(Math.ceil(S.PlayerHP) + "", 60, 57, 15, "#fff", "left", 700, 3);
+    text(Math.ceil(S.EnemyHP) + "", W - 60, 57, 15, "#fff", "right", 700, 3);
+    const rd0 = S.PlayerEnergy >= C.powerCost, rd1 = S.EnemyEnergy >= C.powerCost, pulse = 0.5 + 0.5 * Math.sin(clock * 8);
+    bar(52, 80, 260, 14, S.PlayerEnergy / C.maxEnergy, S.PlayerEnergy / C.maxEnergy, rd0 ? [`rgb(255,${200 + pulse * 40},90)`, "#c98a1c"] : ["#9a6ae0", "#5a2fa0"], 1);
+    bar(W - 52 - 260, 80, 260, 14, S.EnemyEnergy / C.maxEnergy, S.EnemyEnergy / C.maxEnergy, rd1 ? [`rgb(255,${200 + pulse * 40},90)`, "#c98a1c"] : ["#9a6ae0", "#5a2fa0"], -1);
+    ctx.fillStyle = "#e3b54a"; ctx.fillRect(52 + 260 * C.powerCost / C.maxEnergy - 1, 80, 2, 14); ctx.fillRect(W - 52 - 260 * C.powerCost / C.maxEnergy - 1, 80, 2, 14);
+    text("พลัง " + Math.floor(S.PlayerEnergy), 326, 87, 15, rd0 ? "#ffd36b" : "#cbb6f0", "left", 600, 3);
+    text("พลัง " + Math.floor(S.EnemyEnergy), W - 326, 87, 15, rd1 ? "#ffd36b" : "#cbb6f0", "right", 600, 3);
+    if (p.mountT > 0) text("ขี่ชาละวัน " + p.mountT.toFixed(1) + " วิ", 52, 124, 19, "#9fe3ff", "left", 700, 4);
+    if (e.mountT > 0) text("ขี่ชาละวัน " + e.mountT.toFixed(1) + " วิ", W - 52, 124, 19, "#9fe3ff", "right", 700, 4);
+    ctx.save(); ctx.translate(W / 2, 56);
+    ctx.beginPath(); ctx.moveTo(0, -42); ctx.lineTo(54, 0); ctx.lineTo(0, 42); ctx.lineTo(-54, 0); ctx.closePath();
+    ctx.fillStyle = "rgba(20,8,36,0.9)"; ctx.fill(); ctx.strokeStyle = "#e3b54a"; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+    text(String(S.RoundTime), W / 2, 58, 40, S.RoundTime <= 10 ? "#ff7a6a" : "#ffd36b", "center", 800);
+    drawIcons();
+  }
+  function drawPvpOverlay() {
+    if (pvp.phase === "count") {
+      const n = Math.ceil(pvp.cd - 0.2);
+      if (n > 0) text(String(n), W / 2, 340, 150, "#ffd36b", "center", 400, 12, FT);
+    }
+    if (pvp.phase === "fight" && pvp.goT < 0.9) {
+      ctx.globalAlpha = 1 - pvp.goT / 0.9; text("FIGHT!", W / 2, 330, 110, "#ffd36b", "center", 400, 10, FT); ctx.globalAlpha = 1;
+    }
+    if (pvp.phase === "over" && pvp.endT > 0.9) {
+      const a = Math.min(1, (pvp.endT - 0.9) / 0.4), me = net.role === "guest" ? 1 : 0;
+      ctx.globalAlpha = a; ctx.fillStyle = "rgba(10,4,22,0.72)"; ctx.fillRect(0, 0, W, H);
+      const draw = pvp.winner < 0, won = pvp.winner === me;
+      if (S.timeUp) text("TIME UP", W / 2, 150, 34, "#f6e7c1", "center", 400, 5, FT);
+      text(draw ? "เสมอ" : won ? "คุณชนะ!" : "คุณแพ้", W / 2, 250, 120, draw ? "#e9dcff" : won ? "#ffd36b" : "#ff7a6a", "center", 400, 12, FT);
+      if (!draw) text(CH[(pvp.winner === 0 ? p : e).kind].name + " ชนะการต่อสู้", W / 2, 336, 28, "#f6e7c1", "center", 500, 5);
+      text("HP " + Math.ceil(S.PlayerHP) + " : " + Math.ceil(S.EnemyHP), W / 2, 400, 24, "#e3b54a", "center", 600, 4);
+      if (pvp.endT > 1.2) { const B = pvpButtons(); banner(B.again, "replay", net.role === "host" ? "เล่นอีกครั้ง" : "ขอเล่นอีกครั้ง", true, 28); banner(B.leave, "home", "ออกจากห้อง", false, 30); }
+      if (net.msg && net.role === "guest") text(net.msg, W / 2, 600, 22, "#cbb6f0", "center", 500, 4);
+      ctx.globalAlpha = 1;
+    }
+  }
+
   // ---------- ลูป ----------
   let last = performance.now();
   function frame(now) {
@@ -2396,6 +2809,7 @@ canvas { display: block; touch-action: none; outline: none; }
   }
   requestAnimationFrame(frame);
   cv.focus({ preventScroll: true });
+  try { const rq = new URLSearchParams(location.search).get("room"); if (/^[0-9]{4}$/.test(rq || "")) setTimeout(() => openOnline(rq), 500); } catch (er) {}
 })();
 </script>
 </body>
